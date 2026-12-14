@@ -2,6 +2,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/adapters/http/app";
 import { InMemoryLinkRepository } from "../src/adapters/repositories/inMemoryLinkRepository";
+import { normalizeShortCode } from "../src/domain/normalizeShortCode";
 import { LinkRecord } from "../src/domain/link";
 
 describe("Link Redirect", () => {
@@ -31,6 +32,31 @@ describe("Link Redirect", () => {
       clickCount: 1,
       lastAccessedAt: now.toISOString(),
     });
+  });
+
+  it("[FR-5][NFR-1] trims, removes separators, and uppercases short codes", () => {
+    expect(normalizeShortCode("  k7-m9 p2x  ")).toBe("K7M9P2X");
+  });
+
+  it("[FR-5][NFR-2] normalizes redirect lookup codes", async () => {
+    const repository = new InMemoryLinkRepository();
+    await repository.insert({
+      code: "K7M9P2X",
+      longUrl: "https://example.com/docs/spec",
+      createdAt: "2026-12-14T05:54:30.151Z",
+      expiresAt: "2026-12-15T06:54:30.151Z",
+      clickCount: 0,
+      lastAccessedAt: null,
+    });
+    const app = createApp(repository, {
+      now: () => new Date("2026-12-14T06:54:30.151Z"),
+    });
+
+    const response = await request(app).get("/s/k7-m9-p2x");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("https://example.com/docs/spec");
+    expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
   });
 
   it("[FR-8][NFR-2] does not redirect or record a link whose expiration is exactly now", async () => {

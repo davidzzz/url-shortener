@@ -1,4 +1,5 @@
 import express, { NextFunction, Request, Response } from "express";
+import { normalizeShortCode } from "../../domain/normalizeShortCode";
 import { LinkRepository } from "../../domain/repository";
 import { createLink } from "../../services/createLink";
 import { getLinkStats } from "../../services/getLinkStats";
@@ -48,7 +49,7 @@ export function createApp(repository: LinkRepository, options: AppOptions = {}):
     }
     const result = await redirectLink(
       repository,
-      code,
+      normalizeShortCode(code),
       (options.now ?? (() => new Date()))(),
     );
     if (!result.ok) {
@@ -67,7 +68,7 @@ export function createApp(repository: LinkRepository, options: AppOptions = {}):
       return;
     }
 
-    const result = await getLinkStats(repository, code);
+    const result = await getLinkStats(repository, normalizeShortCode(code));
     if (!result.ok) {
       sendError(response, result.status, result.code, result.message);
       return;

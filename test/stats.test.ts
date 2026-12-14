@@ -6,7 +6,7 @@ import { StorageUnavailableError } from "../src/domain/errors";
 import { LinkRecord } from "../src/domain/link";
 import { LinkRepository } from "../src/domain/repository";
 
-describe("FR-9 Link Statistics", () => {
+describe("Link Statistics", () => {
   it("[FR-9][NFR-2] returns stats for an active link with null last access", async () => {
     const repository = new InMemoryLinkRepository();
     await repository.insert({
@@ -31,6 +31,25 @@ describe("FR-9 Link Statistics", () => {
       click_count: 0,
       last_accessed_at: null,
     });
+  });
+
+  it("[FR-5][NFR-2] normalizes stats lookup codes", async () => {
+    const repository = new InMemoryLinkRepository();
+    await repository.insert({
+      code: "K7M9P2X",
+      longUrl: "https://example.com/docs/spec",
+      createdAt: "2026-12-14T05:54:30.151Z",
+      expiresAt: "2026-12-15T06:54:30.151Z",
+      clickCount: 0,
+      lastAccessedAt: null,
+    });
+    const app = createApp(repository);
+
+    const response = await request(app).get("/stats/k7-m9-p2x");
+
+    expect(response.status).toBe(200);
+    expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
+    expect(response.body.code).toBe("K7M9P2X");
   });
 
   it("[FR-9][NFR-2] returns stats for an expired known link without changing it", async () => {
