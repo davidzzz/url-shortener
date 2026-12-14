@@ -7,6 +7,4 @@ const repository = new InMemoryLinkRepository();
 startExpirationSweep(repository);
 const app = createApp(repository);
 
-app.listen(port, () => {
-  process.stdout.write(`Listening on http://localhost:${port}\n`);
-});
+app.listen(port);
