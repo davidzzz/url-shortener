@@ -51,6 +51,43 @@ describe("Create Short Link", () => {
     expect(response.body.error.code).toBe("INVALID_INPUT");
   });
 
+  it.each([
+    ["missing long_url", {}, "INVALID_INPUT"],
+    ["empty long_url", { long_url: "" }, "INVALID_INPUT"],
+    ["non-string long_url", { long_url: 123 }, "INVALID_INPUT"],
+    ["over-length long_url", { long_url: `https://example.com/${"a".repeat(2049)}` }, "INVALID_INPUT"],
+    ["unsupported URL scheme", { long_url: "ftp://example.com/file" }, "INVALID_INPUT"],
+    ["unexpected body property", { long_url: "https://example.com", extra: true }, "INVALID_INPUT"],
+  ])(
+    "[FR-3][NFR-2] rejects %s and does not persist",
+    async (_caseName, body, expectedCode) => {
+      const { repository, insertCalls } = trackingRepository();
+      const app = createApp(repository);
+
+      const response = await request(app).post("/links").send(body);
+
+      expect(response.status).toBe(400);
+      expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
+      expect(response.body.error.code).toBe(expectedCode);
+      expect(insertCalls()).toBe(0);
+    },
+  );
+
+  it("[FR-3][NFR-2] rejects malformed JSON and does not persist", async () => {
+    const { repository, insertCalls } = trackingRepository();
+    const app = createApp(repository);
+
+    const response = await request(app)
+      .post("/links")
+      .set("Content-Type", "application/json")
+      .send('{"long_url":');
+
+    expect(response.status).toBe(400);
+    expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
+    expect(response.body.error.code).toBe("INVALID_INPUT");
+    expect(insertCalls()).toBe(0);
+  });
+
   it("[FR-1][FR-6][NFR-2] returns 503 when storage is unavailable", async () => {
     const repository = unavailableRepository();
     const app = createApp(repository);

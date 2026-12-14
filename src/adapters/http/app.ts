@@ -9,12 +9,12 @@ interface AppOptions {
 
 export function createApp(repository: LinkRepository, options: AppOptions = {}): express.Express {
   const app = express();
-  app.use(express.json({ strict: true }));
   app.use(processingTime);
+  app.use(express.json({ strict: true }));
 
   app.post("/links", async (request: Request, response: Response) => {
     const body: unknown = request.body;
-    if (!isObject(body) || typeof body.long_url !== "string") {
+    if (!isCreateLinkBody(body)) {
       sendError(response, 400, "INVALID_INPUT", "Invalid request body");
       return;
     }
@@ -51,6 +51,11 @@ export function createApp(repository: LinkRepository, options: AppOptions = {}):
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isCreateLinkBody(value: unknown): value is Record<string, unknown> & { long_url: string } {
+  if (!isObject(value) || typeof value.long_url !== "string") return false;
+  return Object.keys(value).every((key) => key === "long_url" || key === "ttl_seconds");
 }
 
 function isJsonParseError(error: unknown): boolean {
