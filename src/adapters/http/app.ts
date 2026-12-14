@@ -22,6 +22,7 @@ export function createApp(repository: LinkRepository, options: AppOptions = {}):
     const result = await createLink(repository, body.long_url, {
       publicBaseUrl: options.publicBaseUrl ?? `${request.protocol}://${request.get("host") ?? "localhost"}`,
       now: options.now,
+      ttlSeconds: body.ttl_seconds,
     });
     if (!result.ok) {
       sendError(response, result.status, result.code, result.message);

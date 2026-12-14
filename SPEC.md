@@ -387,8 +387,8 @@
 ## 6. Traceability Matrix
 | Requirement ID | Requirement Summary | Verification Test(s) | Test Type |
 | :--- | :--- | :--- | :--- |
-| **FR-1** | Create short link with valid `http(s)` URL, default `86400s` (24h) TTL, zero initial clicks, and `201 Created` response schema (`code`, `short_url`, `long_url`, `created_at`, `expires_at`). | `test/fr1.test.ts` — default TTL/201/record shape; invalid scheme/400/no persistence | Unit + HTTP contract |
-| **FR-2** | Custom `ttl_seconds` bounds (`60` to `2592000` accepted; out-of-range or non-integer rejected with `400 Bad Request`). | | |
+| **FR-1** | Create short link with valid `http(s)` URL, default `86400s` (24h) TTL, zero initial clicks, and `201 Created` response schema (`code`, `short_url`, `long_url`, `created_at`, `expires_at`). | `test/create-short-link.test.ts` — `[FR-1][NFR-2]` default TTL/201/record shape; `[FR-1][FR-3][NFR-2]` invalid scheme/400/no persistence | Unit + HTTP contract |
+| **FR-2** | Custom `ttl_seconds` bounds (`60` to `2592000` accepted; out-of-range or non-integer rejected with `400 Bad Request`). | `test/create-short-link.test.ts` — `[FR-2][NFR-2]` accepts 60 and 2592000; rejects 59, 2592001, 60.5, `"60"`, and `null` with 400/no persistence | Unit + HTTP contract |
 | **FR-3** | Input validation for missing, malformed, over-length (>2048 chars), or non-`http(s)` URLs and invalid JSON returning `400 Bad Request`. | | |
 | **FR-4** | Phonetically unambiguous 30-char uppercase alphabet (`23456789ABCDEFGHJKMNPQRSTVWXYZ`, excluding `0`, `O`, `I`, `L`, `1`, `U`) with default length `7`. | | |
 | **FR-5** | Lookup code normalization (trim, strip hyphens/spaces, uppercase) on `GET /s/{code}` and `GET /stats/{code}`. | | |

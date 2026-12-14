@@ -6,6 +6,7 @@ import { generateShortCode } from "../domain/shortCode";
 export interface CreateLinkOptions {
   now?: () => Date;
   publicBaseUrl: string;
+  ttlSeconds?: unknown;
 }
 
 export type CreateLinkResult =
@@ -24,9 +25,12 @@ export async function createLink(
 ): Promise<CreateLinkResult> {
   if (!isValidHttpUrl(longUrl)) return invalidInput();
 
+  const ttlSeconds = resolveTtlSeconds(options.ttlSeconds);
+  if (ttlSeconds === null) return invalidTtl();
+
   const now = (options.now ?? (() => new Date()))();
   const createdAt = now.toISOString();
-  const expiresAt = new Date(now.getTime() + 86_400_000).toISOString();
+  const expiresAt = new Date(now.getTime() + ttlSeconds * 1000).toISOString();
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const record = makeRecord(generateShortCode(), longUrl, createdAt, expiresAt);
@@ -66,6 +70,17 @@ function isValidHttpUrl(value: string): boolean {
 
 function invalidInput(): CreateLinkResult {
   return { ok: false, status: 400, code: "INVALID_INPUT", message: "Invalid long_url" };
+}
+
+function resolveTtlSeconds(value: unknown): number | null {
+  if (value === undefined) return 86_400;
+  if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value)) return null;
+  if (value < 60 || value > 2_592_000) return null;
+  return value;
+}
+
+function invalidTtl(): CreateLinkResult {
+  return { ok: false, status: 400, code: "INVALID_INPUT", message: "Invalid ttl_seconds" };
 }
 
 function unavailable(): CreateLinkResult {
