@@ -1,12 +1,21 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/adapters/http/app";
 import { InMemoryLinkRepository } from "../src/adapters/repositories/inMemoryLinkRepository";
-import { StorageUnavailableError } from "../src/domain/errors";
+import { DuplicateCodeError, StorageUnavailableError } from "../src/domain/errors";
 import { LinkRecord } from "../src/domain/link";
 import { LinkRepository } from "../src/domain/repository";
+import { generateShortCode } from "../src/domain/shortCode";
+
+vi.mock("../src/domain/shortCode", () => ({
+  generateShortCode: vi.fn(),
+}));
 
 describe("Create Short Link", () => {
+  beforeEach(() => {
+    vi.mocked(generateShortCode).mockReset().mockReturnValue("K7M9P2X");
+  });
+
   it("[FR-1][NFR-2] creates a link with the default 24-hour TTL and response shape", async () => {
     const repository = new InMemoryLinkRepository();
     const now = new Date("2026-12-14T06:54:30.151Z");
@@ -99,6 +108,44 @@ describe("Create Short Link", () => {
     expect(response.body.error.code).toBe("STORAGE_UNAVAILABLE");
   });
 
+  it("[FR-6][NFR-2] retries a collision and creates the link on the next attempt", async () => {
+    vi.mocked(generateShortCode)
+      .mockReturnValueOnce("AAAAAAA")
+      .mockReturnValueOnce("BBBBBBB");
+    const { repository, successfulRecords, attempts } = collisionRepository(1);
+    const app = createApp(repository);
+
+    const response = await request(app)
+      .post("/links")
+      .send({ long_url: "https://example.com" });
+
+    expect(response.status).toBe(201);
+    expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
+    expect(attempts()).toBe(2);
+    expect(generateShortCode).toHaveBeenCalledTimes(2);
+    expect(successfulRecords()).toHaveLength(1);
+    expect(successfulRecords()[0]?.code).toBe("BBBBBBB");
+  });
+
+  it("[FR-6][NFR-2] returns 503 after three code collisions", async () => {
+    vi.mocked(generateShortCode)
+      .mockReturnValueOnce("AAAAAAA")
+      .mockReturnValueOnce("BBBBBBB")
+      .mockReturnValueOnce("CCCCCCC");
+    const { repository, attempts } = collisionRepository(3);
+    const app = createApp(repository);
+
+    const response = await request(app)
+      .post("/links")
+      .send({ long_url: "https://example.com" });
+
+    expect(response.status).toBe(503);
+    expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
+    expect(response.body.error.code).toBe("CODE_COLLISION_EXHAUSTED");
+    expect(attempts()).toBe(3);
+    expect(generateShortCode).toHaveBeenCalledTimes(3);
+  });
+
   it("[FR-2][NFR-2] accepts custom TTL bounds", async () => {
     const now = new Date("2026-12-14T06:54:30.151Z");
 
@@ -137,6 +184,39 @@ describe("Create Short Link", () => {
     },
   );
 });
+
+function collisionRepository(collisions: number): {
+  repository: LinkRepository;
+  successfulRecords: () => LinkRecord[];
+  attempts: () => number;
+} {
+  let insertAttempts = 0;
+  const records: LinkRecord[] = [];
+  const repository: LinkRepository = {
+    async insert(record: LinkRecord): Promise<void> {
+      insertAttempts++;
+      if (insertAttempts <= collisions) throw new DuplicateCodeError(record.code);
+      records.push(record);
+    },
+    async getByCode(_code: string): Promise<LinkRecord | null> {
+      return null;
+    },
+    async recordClick(_code: string, _increment: number, _accessedAt: string): Promise<boolean> {
+      return false;
+    },
+    async deleteExpired(_beforeIso: string): Promise<number> {
+      return 0;
+    },
+    async deleteByCode(_code: string): Promise<boolean> {
+      return false;
+    },
+  };
+  return {
+    repository,
+    successfulRecords: () => records,
+    attempts: () => insertAttempts,
+  };
+}
 
 function trackingRepository(): {
   repository: LinkRepository;
