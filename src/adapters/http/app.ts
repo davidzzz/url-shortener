@@ -94,7 +94,6 @@ function registerStatsRoute(app: express.Express, repository: LinkRepository): v
     }
 
     response.status(200).json({
-      code: result.stats.code,
       long_url: result.stats.longUrl,
       created_at: result.stats.createdAt,
       expires_at: result.stats.expiresAt,

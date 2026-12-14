@@ -97,7 +97,7 @@
 
   **When** `{code}` corresponds to a known link record (whether active or expired)
 
-  **Then** the system returns HTTP 200 OK with JSON containing `code`, `long_url`, `created_at`, `expires_at`, `click_count`, and `last_accessed_at` (`null` if never accessed); if `{code}` does not exist, the system returns HTTP `404 Not Found`.
+  **Then** the system returns HTTP 200 OK with JSON containing `long_url`, `created_at`, `expires_at`, `click_count`, and `last_accessed_at` (`null` if never accessed); if `{code}` does not exist, the system returns HTTP `404 Not Found`.
 
 - FR-10: Expiration Definition and Hybrid Cleanup Trade-Off
 
@@ -395,7 +395,7 @@
 | **FR-6** | Collision retry loop up to `3` attempts on `DuplicateCodeError`, succeeding on retry or returning `503 Service Unavailable` when exhausted. | `test/create-short-link.test.ts` — `[FR-6][NFR-2]` collision then success returns 201 after 2 insert attempts; 3 collisions return 503 `CODE_COLLISION_EXHAUSTED` after exactly 3 attempts | Unit + HTTP contract |
 | **FR-7** | Active redirect (`GET /s/{code}`) returns `302 Found` with `Location` and `Cache-Control: no-store`, incrementing `click_count` and updating `last_accessed_at`. | `test/redirect.test.ts` — `[FR-7][NFR-2]` active link returns 302 with Location/ no-store and increments once; expiration exactly at now does not redirect or increment | Unit + HTTP contract |
 | **FR-8** | Redirect (`GET /s/{code}`) on unknown or expired (`now >= expires_at`) code returns `404 Not Found` without incrementing clicks. | `test/redirect.test.ts` — `[FR-8][NFR-2]` exact-expiration and unknown-code cases return 404, remove expired records, and do not redirect or increment clicks | Unit + HTTP contract |
-| **FR-9** | Stats endpoint (`GET /stats/{code}`) returns `200 OK` with `code`, `long_url`, `created_at`, `expires_at`, `click_count`, `last_accessed_at`, or `404` when absent. | `test/stats.test.ts` — `[FR-9][NFR-2]` active and expired known records return 200 with complete stats; unknown code returns 404; processing-time header is present | Unit + HTTP contract |
+| **FR-9** | Stats endpoint (`GET /stats/{code}`) returns `200 OK` with `long_url`, `created_at`, `expires_at`, `click_count`, `last_accessed_at`, or `404` when absent. | `test/stats.test.ts` — `[FR-9][NFR-2]` active and expired known records return 200 with complete stats; unknown code returns 404; processing-time header is present | Unit + HTTP contract |
 | **FR-10** | Hybrid expiration: lazy `now >= expires_at` check on read plus `60s` background sweep removing expired entries, with trade-offs documented. | `test/redirect.test.ts` — `[FR-8][FR-10][NFR-2]` exact-expiration lazy redirect check returns 404; `test/expiration-sweep.test.ts` — `[FR-10]` fake-timer test verifies 60-second periodic purge, expired-only removal, and read lookup before sweep | Unit + HTTP contract |
 | **FR-11** | Swappable `LinkRepository` port (`insert`, `getByCode`, `recordClick`, `deleteExpired`, `deleteByCode`) with zero business-logic changes across adapters. | `test/repository-port.test.ts` — `[FR-11][NFR-2]` alternate `LinkRepository` adapter supports HTTP creation, redirect/click tracking, stats retrieval, and lazy expiry without production domain or route changes | Unit + HTTP integration |
 | **NFR-1** | Zero persistence or logging of client IPs (`req.ip`, `X-Forwarded-For`, `Forwarded`) or PII; strict allowlist/denylist on log fields. | `test/privacy.test.ts` — `[NFR-1]` sends IP, user-agent, cookie, and token-bearing URL data through create/redirect/stats/error requests; verifies client identifiers are absent from stored records and no request data is written to stdout/stderr | HTTP integration + privacy |
@@ -405,3 +405,4 @@
 | **NFR-5** | CI enforces `tsc --noEmit`, ESLint (`--max-warnings 0`), cyclomatic complexity `<= 10`, nesting `<= 4`, function length `<= 60` lines, and `>= 80%` coverage. | `.github/workflows/ci.yml` — `NFR-5 quality gates` runs `npm run typecheck`, `npm run lint`, and `npm test`; ESLint enforces complexity/depth on code and function-length on `src`/benchmarks (test suites excluded); Vitest enforces >=80% line coverage separately for `src/domain` and `src/services` | CI quality gate |
 
 ## 7. Spec Change Log
+- Remove `code` field in the response from `GET /stats/{code}` to match with the API contract (FR-9)

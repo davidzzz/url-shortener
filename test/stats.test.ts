@@ -24,7 +24,6 @@ describe("Link Statistics", () => {
     expect(response.status).toBe(200);
     expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
     expect(response.body).toEqual({
-      code: "K7M9P2X",
       long_url: "https://example.com/docs/spec",
       created_at: "2026-12-14T05:54:30.151Z",
       expires_at: "2026-12-15T06:54:30.151Z",
@@ -49,7 +48,8 @@ describe("Link Statistics", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
-    expect(response.body.code).toBe("K7M9P2X");
+    expect(response.body.long_url).toBe("https://example.com/docs/spec");
+    expect(response.body).not.toHaveProperty("code");
   });
 
   it("[FR-9][NFR-2] returns stats for an expired known link without changing it", async () => {

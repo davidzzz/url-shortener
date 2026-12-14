@@ -3,7 +3,6 @@ import { LinkRecord } from "../domain/link";
 import { LinkRepository } from "../domain/repository";
 
 export type LinkStatsResponse = {
-  code: string;
   longUrl: string;
   createdAt: string;
   expiresAt: string;
@@ -31,7 +30,6 @@ export async function getLinkStats(
 
 function toStats(record: LinkRecord): LinkStatsResponse {
   return {
-    code: record.code,
     longUrl: record.longUrl,
     createdAt: record.createdAt,
     expiresAt: record.expiresAt,
