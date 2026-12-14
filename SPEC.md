@@ -387,7 +387,7 @@
 ## 6. Traceability Matrix
 | Requirement ID | Requirement Summary | Verification Test(s) | Test Type |
 | :--- | :--- | :--- | :--- |
-| **FR-1** | Create short link with valid `http(s)` URL, default `86400s` (24h) TTL, zero initial clicks, and `201 Created` response schema (`code`, `short_url`, `long_url`, `created_at`, `expires_at`). | | |
+| **FR-1** | Create short link with valid `http(s)` URL, default `86400s` (24h) TTL, zero initial clicks, and `201 Created` response schema (`code`, `short_url`, `long_url`, `created_at`, `expires_at`). | `test/fr1.test.ts` — default TTL/201/record shape; invalid scheme/400/no persistence | Unit + HTTP contract |
 | **FR-2** | Custom `ttl_seconds` bounds (`60` to `2592000` accepted; out-of-range or non-integer rejected with `400 Bad Request`). | | |
 | **FR-3** | Input validation for missing, malformed, over-length (>2048 chars), or non-`http(s)` URLs and invalid JSON returning `400 Bad Request`. | | |
 | **FR-4** | Phonetically unambiguous 30-char uppercase alphabet (`23456789ABCDEFGHJKMNPQRSTVWXYZ`, excluding `0`, `O`, `I`, `L`, `1`, `U`) with default length `7`. | | |
