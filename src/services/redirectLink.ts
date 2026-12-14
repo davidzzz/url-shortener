@@ -13,7 +13,11 @@ export async function redirectLink(
 ): Promise<RedirectLinkResult> {
   try {
     const record = await repository.getByCode(code);
-    if (!record || !isActive(record, now)) return notFound();
+    if (!record) return notFound();
+    if (!isActive(record, now)) {
+      await repository.deleteByCode(code);
+      return notFound();
+    }
 
     const recorded = await repository.recordClick(code, 1, now.toISOString());
     return recorded ? { ok: true, longUrl: record.longUrl } : notFound();

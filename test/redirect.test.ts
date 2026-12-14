@@ -4,7 +4,7 @@ import { createApp } from "../src/adapters/http/app";
 import { InMemoryLinkRepository } from "../src/adapters/repositories/inMemoryLinkRepository";
 import { LinkRecord } from "../src/domain/link";
 
-describe("Active Redirect", () => {
+describe("Link Redirect", () => {
   it("[FR-7][NFR-2] redirects an active link and records exactly one click", async () => {
     const repository = new InMemoryLinkRepository();
     const now = new Date("2026-12-14T06:54:30.151Z");
@@ -33,7 +33,7 @@ describe("Active Redirect", () => {
     });
   });
 
-  it("[FR-7][NFR-2] does not record a link whose expiration is exactly now", async () => {
+  it("[FR-8][NFR-2] does not redirect or record a link whose expiration is exactly now", async () => {
     const repository = new InMemoryLinkRepository();
     const now = new Date("2026-12-14T06:54:30.151Z");
     await repository.insert({
@@ -50,9 +50,19 @@ describe("Active Redirect", () => {
 
     expect(response.status).toBe(404);
     expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
-    expect(await repository.getByCode("K7M9P2X")).toMatchObject({
-      clickCount: 0,
-      lastAccessedAt: null,
-    });
+    expect(await repository.getByCode("K7M9P2X")).toBeNull();
+  });
+
+  it("[FR-8][NFR-2] returns 404 for an unknown code without a click increment", async () => {
+    const repository = new InMemoryLinkRepository();
+    const now = new Date("2026-12-14T06:54:30.151Z");
+    const app = createApp(repository, { now: () => now });
+
+    const response = await request(app).get("/s/UNKNOWN");
+
+    expect(response.status).toBe(404);
+    expect(response.headers.location).toBeUndefined();
+    expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
+    expect(await repository.getByCode("UNKNOWN")).toBeNull();
   });
 });
