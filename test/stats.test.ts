@@ -2,6 +2,9 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/adapters/http/app";
 import { InMemoryLinkRepository } from "../src/adapters/repositories/inMemoryLinkRepository";
+import { StorageUnavailableError } from "../src/domain/errors";
+import { LinkRecord } from "../src/domain/link";
+import { LinkRepository } from "../src/domain/repository";
 
 describe("FR-9 Link Statistics", () => {
   it("[FR-9][NFR-2] returns stats for an active link with null last access", async () => {
@@ -62,4 +65,33 @@ describe("FR-9 Link Statistics", () => {
     expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
     expect(response.body.error.code).toBe("NOT_FOUND");
   });
+
+  it("[FR-9][NFR-2] maps repository storage failure to 503", async () => {
+    const repository = unavailableStatsRepository();
+    const app = createApp(repository);
+
+    const response = await request(app).get("/stats/K7M9P2X");
+
+    expect(response.status).toBe(503);
+    expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
+    expect(response.body.error.code).toBe("STORAGE_UNAVAILABLE");
+  });
 });
+
+function unavailableStatsRepository(): LinkRepository {
+  return {
+    async insert(_record: LinkRecord): Promise<void> {},
+    async getByCode(_code: string): Promise<LinkRecord | null> {
+      throw new StorageUnavailableError();
+    },
+    async recordClick(_code: string, _increment: number, _accessedAt: string): Promise<boolean> {
+      return false;
+    },
+    async deleteExpired(_beforeIso: string): Promise<number> {
+      return 0;
+    },
+    async deleteByCode(_code: string): Promise<boolean> {
+      return false;
+    },
+  };
+}
