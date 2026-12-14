@@ -6,7 +6,8 @@ export default defineConfig({
       include: ["src/domain/**/*.ts", "src/services/**/*.ts"],
       reporter: ["text"],
       thresholds: {
-        lines: 80,
+        "src/domain/**/*.ts": { lines: 80 },
+        "src/services/**/*.ts": { lines: 80 },
       },
     },
   },

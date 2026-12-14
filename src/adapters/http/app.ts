@@ -14,7 +14,18 @@ export function createApp(repository: LinkRepository, options: AppOptions = {}):
   const app = express();
   app.use(processingTime);
   app.use(express.json({ strict: true }));
+  registerCreateRoute(app, repository, options);
+  registerRedirectRoute(app, repository, options);
+  registerStatsRoute(app, repository);
+  app.use(handleRequestError);
+  return app;
+}
 
+function registerCreateRoute(
+  app: express.Express,
+  repository: LinkRepository,
+  options: AppOptions,
+): void {
   app.post("/links", async (request: Request, response: Response) => {
     const body: unknown = request.body;
     if (!isCreateLinkBody(body)) {
@@ -40,7 +51,13 @@ export function createApp(repository: LinkRepository, options: AppOptions = {}):
       expires_at: result.response.expiresAt,
     });
   });
+}
 
+function registerRedirectRoute(
+  app: express.Express,
+  repository: LinkRepository,
+  options: AppOptions,
+): void {
   app.get("/s/:code", async (request: Request, response: Response) => {
     const code = request.params.code;
     if (typeof code !== "string") {
@@ -60,7 +77,9 @@ export function createApp(repository: LinkRepository, options: AppOptions = {}):
     response.set("Cache-Control", "no-store");
     response.redirect(302, result.longUrl);
   });
+}
 
+function registerStatsRoute(app: express.Express, repository: LinkRepository): void {
   app.get("/stats/:code", async (request: Request, response: Response) => {
     const code = request.params.code;
     if (typeof code !== "string") {
@@ -83,16 +102,19 @@ export function createApp(repository: LinkRepository, options: AppOptions = {}):
       last_accessed_at: result.stats.lastAccessedAt,
     });
   });
+}
 
-  app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
-    if (isJsonParseError(error)) {
-      sendError(response, 400, "INVALID_INPUT", "Malformed JSON body");
-      return;
-    }
-    sendError(response, 500, "INTERNAL_ERROR", "Internal server error");
-  });
-
-  return app;
+function handleRequestError(
+  error: unknown,
+  _request: Request,
+  response: Response,
+  _next: NextFunction,
+): void {
+  if (isJsonParseError(error)) {
+    sendError(response, 400, "INVALID_INPUT", "Malformed JSON body");
+    return;
+  }
+  sendError(response, 500, "INTERNAL_ERROR", "Internal server error");
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
