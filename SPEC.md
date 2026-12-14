@@ -393,7 +393,7 @@
 | **FR-4** | Phonetically unambiguous 30-char uppercase alphabet (`23456789ABCDEFGHJKMNPQRSTVWXYZ`, excluding `0`, `O`, `I`, `L`, `1`, `U`) with default length `7`. | | |
 | **FR-5** | Lookup code normalization (trim, strip hyphens/spaces, uppercase) on `GET /s/{code}` and `GET /stats/{code}`. | | |
 | **FR-6** | Collision retry loop up to `3` attempts on `DuplicateCodeError`, succeeding on retry or returning `503 Service Unavailable` when exhausted. | | |
-| **FR-7** | Active redirect (`GET /s/{code}`) returns `302 Found` with `Location` and `Cache-Control: no-store`, incrementing `click_count` and updating `last_accessed_at`. | | |
+| **FR-7** | Active redirect (`GET /s/{code}`) returns `302 Found` with `Location` and `Cache-Control: no-store`, incrementing `click_count` and updating `last_accessed_at`. | `test/redirect.test.ts` — `[FR-7][NFR-2]` active link returns 302 with Location/ no-store and increments once; expiration exactly at now does not redirect or increment | Unit + HTTP contract |
 | **FR-8** | Redirect (`GET /s/{code}`) on unknown or expired (`now >= expires_at`) code returns `404 Not Found` without incrementing clicks. | | |
 | **FR-9** | Stats endpoint (`GET /stats/{code}`) returns `200 OK` with `long_url`, `created_at`, `expires_at`, `click_count`, `last_accessed_at`, or `404` when absent. | | |
 | **FR-10** | Hybrid expiration: lazy `now >= expires_at` check on read plus `60s` background sweep removing expired entries, with trade-offs documented. | | |

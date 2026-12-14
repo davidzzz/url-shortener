@@ -1,6 +1,7 @@
 import express, { NextFunction, Request, Response } from "express";
 import { LinkRepository } from "../../domain/repository";
 import { createLink } from "../../services/createLink";
+import { redirectLink } from "../../services/redirectLink";
 
 interface AppOptions {
   publicBaseUrl?: string;
@@ -36,6 +37,26 @@ export function createApp(repository: LinkRepository, options: AppOptions = {}):
       created_at: result.response.createdAt,
       expires_at: result.response.expiresAt,
     });
+  });
+
+  app.get("/s/:code", async (request: Request, response: Response) => {
+    const code = request.params.code;
+    if (typeof code !== "string") {
+      sendError(response, 404, "NOT_FOUND", "Short link not found");
+      return;
+    }
+    const result = await redirectLink(
+      repository,
+      code,
+      (options.now ?? (() => new Date()))(),
+    );
+    if (!result.ok) {
+      sendError(response, result.status, result.code, result.message);
+      return;
+    }
+
+    response.set("Cache-Control", "no-store");
+    response.redirect(302, result.longUrl);
   });
 
   app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
@@ -77,8 +98,13 @@ function processingTime(_request: Request, response: Response, next: NextFunctio
 
 function sendError(
   response: Response,
-  status: 400 | 500 | 503,
-  code: "INVALID_INPUT" | "STORAGE_UNAVAILABLE" | "INTERNAL_ERROR" | "CODE_COLLISION_EXHAUSTED",
+  status: 400 | 404 | 500 | 503,
+  code:
+    | "INVALID_INPUT"
+    | "NOT_FOUND"
+    | "STORAGE_UNAVAILABLE"
+    | "INTERNAL_ERROR"
+    | "CODE_COLLISION_EXHAUSTED",
   message: string,
 ): void {
   response.status(status).json({ error: { code, message } });
