@@ -4,7 +4,7 @@ const tsPlugin = require("@typescript-eslint/eslint-plugin");
 module.exports = [
   { ignores: ["dist/**", "coverage/**"] },
   {
-    files: ["src/**/*.ts", "test/**/*.ts"],
+    files: ["src/**/*.ts", "test/**/*.ts", "benchmarks/**/*.ts"],
     languageOptions: {
       parser: tsParser,
       parserOptions: {
