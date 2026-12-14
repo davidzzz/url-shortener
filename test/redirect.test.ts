@@ -59,7 +59,7 @@ describe("Link Redirect", () => {
     expect(response.headers["x-processing-time-micros"]).toMatch(/^\d+$/);
   });
 
-  it("[FR-8][NFR-2] does not redirect or record a link whose expiration is exactly now", async () => {
+  it("[FR-8][FR-10][NFR-2] lazily expires a link at now without redirect or click recording", async () => {
     const repository = new InMemoryLinkRepository();
     const now = new Date("2026-12-14T06:54:30.151Z");
     await repository.insert({
