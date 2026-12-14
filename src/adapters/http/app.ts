@@ -1,6 +1,7 @@
 import express, { NextFunction, Request, Response } from "express";
 import { LinkRepository } from "../../domain/repository";
 import { createLink } from "../../services/createLink";
+import { getLinkStats } from "../../services/getLinkStats";
 import { redirectLink } from "../../services/redirectLink";
 
 interface AppOptions {
@@ -57,6 +58,29 @@ export function createApp(repository: LinkRepository, options: AppOptions = {}):
 
     response.set("Cache-Control", "no-store");
     response.redirect(302, result.longUrl);
+  });
+
+  app.get("/stats/:code", async (request: Request, response: Response) => {
+    const code = request.params.code;
+    if (typeof code !== "string") {
+      sendError(response, 404, "NOT_FOUND", "Short link not found");
+      return;
+    }
+
+    const result = await getLinkStats(repository, code);
+    if (!result.ok) {
+      sendError(response, result.status, result.code, result.message);
+      return;
+    }
+
+    response.status(200).json({
+      code: result.stats.code,
+      long_url: result.stats.longUrl,
+      created_at: result.stats.createdAt,
+      expires_at: result.stats.expiresAt,
+      click_count: result.stats.clickCount,
+      last_accessed_at: result.stats.lastAccessedAt,
+    });
   });
 
   app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
